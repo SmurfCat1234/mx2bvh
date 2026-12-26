@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mixamo to Second Life</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 14px system-ui, sans-serif; margin: 16px auto; max-width: 1100px; padding: 0 16px; }
+  #drop { display: block; border: 2px dashed #8888; border-radius: 10px; padding: 28px; text-align: center; cursor: pointer; }
+  #drop.over { border-color: #3a8fe8; }
+  .options { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0; align-items: center; }
+  .options input[type=number] { width: 5em; }
+  #status { white-space: pre-line; min-height: 1.4em; }
+  #downloads button { margin-right: 8px; font-size: 15px; padding: 6px 12px; }
+</style>
+</head>
+<body>
+<h1>Mixamo to Second Life</h1>
+<p>Everything runs in your browser; no file is uploaded anywhere. Export from Mixamo as <b>Collada (.dae)</b>, "without skin" is fine.</p>
+<label id="drop">Drop a .dae file here, or click to choose<input type="file" id="file" accept=".dae" hidden></label>
+<p><button type="button" id="demo">Try the demo</button></p>
+<div class="options">
+  <label><input type="checkbox" id="inPlace"> in place (no travel)</label>
+  <label><input type="checkbox" id="loop"> loop</label>
+  <label><input type="checkbox" id="fingers" checked> fingers</label>
+  <label><input type="checkbox" id="fingerSpread"> keep SL finger spread</label>
+  <label>priority <input type="number" id="priority" min="0" max="6" value="3"></label>
+  <label>start (s) <input type="number" id="start" min="0" step="0.1"></label>
+  <label>end (s) <input type="number" id="end" min="0" step="0.1"></label>
+  <label>fps <input type="number" id="fps" min="1" step="1"></label>
+</div>
+<p id="status" role="status"></p>
+<p id="downloads" hidden>
+  <button type="button" id="getAnim">Download .anim (recommended)</button>
+  <button type="button" id="getBvh">Download .bvh</button>
+</p>
+<div id="player"></div>
+<footer><p><a href="https://github.com/SmurfCat1234/mx2bvh">Source on GitHub</a>. Original tool by Pluto (<a href="https://github.com/p1u3o/mx2bvh">p1u3o/mx2bvh</a>). <a href="https://github.com/SmurfCat1234/mx2bvh/blob/master/NOTICE.md">Credits and licences</a>.</p></footer>
+
+<script src="lib/qmath.js"></script>
+<script src="lib/sl_skeleton.js"></script>
+<script src="lib/collada.js"></script>
+<script src="lib/retarget.js"></script>
+<script src="lib/bvh.js"></script>
+<script src="lib/anim.js"></script>
+<script src="lib/convert.js"></script>
+<script src="lib/joints.js"></script>
+<script src="lib/preview.js"></script>
+<script>
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  let source = null;
+
+  function options() {
+    const o = {
+      inPlace: $("inPlace").checked,
+      loop: $("loop").checked,
+      fingers: $("fingers").checked,
+      fingerSpread: $("fingerSpread").checked,
+      priority: $("priority").value === "" ? 3 : Number($("priority").value),
+    };
+    for (const k of ["start", "end", "fps"]) if ($(k).value !== "") o[k] = Number($(k).value);
+    return o;
+  }
+
+  function update() {
+    if (!source) return;
+    $("downloads").hidden = true;
+    // Emptying the player also stops its animation loop.
+    $("player").replaceChildren();
+    delete $("player").dataset.run;
+    try {
+      const o = options();
+      if (!(Number.isInteger(o.priority) && o.priority >= 0 && o.priority <= 6)) throw new Error("Priority must be a whole number from 0 to 6");
+      const { dae, motion } = M2S.convert.load(source.text, o);
+      const seconds = motion.times[motion.times.length - 1];
+      const notes = [`${source.name}: ${motion.info.joints} joints, ${motion.info.frames} frames, ${seconds.toFixed(2)} s`, ...motion.warnings];
+      if (seconds > M2S.anim.MAX_DURATION) notes.push(`Longer than Second Life's ${M2S.anim.MAX_DURATION} s: set a start and end`);
+      $("status").textContent = notes.join("\n");
+      const result = M2S.joints.slClip(motion);
+      const original = M2S.joints.sourceClip(dae, motion);
+      if (motion.picked) original.frames = motion.picked.map((i) => original.frames[i]);
+      const panels = [
+        { title: "Mixamo source", clip: original },
+        { title: "Second Life result", clip: result, reference: original },
+      ];
+      M2S.preview.player($("player"), panels);
+      $("downloads").hidden = false;
+    } catch (error) {
+      $("status").textContent = "Could not convert: " + error.message;
+    }
+  }
+
+  function save(format) {
+    try {
+      const out = M2S.convert.convert(source.text, { ...options(), format });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([out.data], { type: "application/octet-stream" }));
+      link.download = source.name.replace(/\.dae$/i, "") + "." + format;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      if (out.warnings.length) $("status").textContent = out.warnings.join("\n");
+    } catch (error) {
+      $("status").textContent = "Could not write the file: " + error.message;
+    }
+  }
+
+  async function open(file) {
+    if (!file) return;
+    $("status").textContent = "Reading...";
+    source = { name: file.name, text: await file.text() };
+    update();
+  }
+
+  $("demo").addEventListener("click", async () => {
+    try {
+      const response = await fetch("demo.dae");
+      if (!response.ok) throw new Error(response.status);
+      source = { name: "demo.dae", text: await response.text() };
+      update();
+    } catch {
+      $("status").textContent = "The demo only loads from a web server. Drop a .dae file instead.";
+    }
+  });
+  $("file").addEventListener("change", async (e) => {
+    await open(e.target.files[0]);
+    e.target.value = ""; // so the same file name can be chosen again
+  });
+  for (const id of ["inPlace", "loop", "fingers", "fingerSpread", "priority", "start", "end", "fps"]) $(id).addEventListener("change", update);
+  $("getAnim").addEventListener("click", () => save("anim"));
+  $("getBvh").addEventListener("click", () => save("bvh"));
+  const drop = $("drop");
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); open(e.dataTransfer.files[0]); });
+</script>
+</body>
+</html>
