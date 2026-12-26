@@ -264,3 +264,55 @@ test("a late trim keeps the source overlay on the avatar", () => {
   const { dae: parsed, motion } = load(walk, { start: 2 });
   assert.ok(Math.abs(sourceClip(parsed, motion).frames[motion.picked[0]].mPelvis[0]) < 0.01);
 });
+
+test("switched-off body parts are not in the file, in either format", () => {
+  const text = read("demo.dae");
+  const skip = ["hips", "leg-left", "leg-right"];
+  for (const format of ["anim", "bvh"]) {
+    const data = convert(text, { format, skip }).data;
+    const names = Object.keys((format === "anim" ? readAnim : importBvh)(data).joints);
+    assert.ok(names.includes("mShoulderLeft"), format);
+    assert.deepStrictEqual(names.filter((n) => /Pelvis|mHip|Knee|Ankle|mFoot|mToe/.test(n)), [], format);
+  }
+  const oneArm = Object.keys(readAnim(convert(text, { format: "anim", skip: ["arm-right"] }).data).joints);
+  assert.ok(oneArm.includes("mElbowLeft") && !oneArm.includes("mElbowRight"));
+  assert.ok(oneArm.includes("mHandIndex1Left") && !oneArm.some((n) => /^mHand.*Right$/.test(n)));
+});
+
+test("without the hips the upper body keeps its direction and nothing moves", () => {
+  const lean = Q.axisAngle([1, 0, 0], 40 * RAD);
+  const text = dae((n) => (n === "Hips" ? lean : Q.IDENTITY), { hips: (f) => [0, 60, f * 40] });
+  const full = readAnim(convert(text, { format: "anim" }).data);
+  const upper = convert(text, { format: "anim", skip: ["hips", "leg-left", "leg-right"] });
+  const motion = readAnim(upper.data);
+  const chest = (m) => pose(m, skeleton.bones, 0).world.mChest;
+  assert.ok(Q.angleBetween(chest(full), chest(motion)) < 0.1);
+  assert.ok(upper.motion.pelvis.every((p) => p.every((v) => v === 0)));
+  assert.deepStrictEqual(upper.warnings, []);
+});
+
+test("body part names are checked, and something has to be left", () => {
+  const all = ["hips", "spine", "head", "arm-left", "arm-right", "leg-left", "leg-right"];
+  assert.throws(() => convert(read("demo.dae"), { skip: ["tail"] }), /Unknown body part/);
+  assert.throws(() => convert(read("demo.dae"), { skip: all }), /Nothing to import/);
+});
+
+test("command line: --upper-body and --skip", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mx2bvh-parts-"));
+  try {
+    const out = path.join(tmp, "a.anim");
+    const run = (...args) => execFileSync(process.execPath, [path.join(root, "mix2bvh.js"), ...args], { encoding: "utf8", stdio: "pipe" });
+    run(path.join(root, "demo.dae"), out, "--upper-body", "--skip", "arms");
+    const names = Object.keys(readAnim(new Uint8Array(fs.readFileSync(out))).joints);
+    assert.ok(names.includes("mTorso") && !names.includes("mPelvis") && !names.includes("mElbowLeft"));
+    assert.throws(() => run(path.join(root, "demo.dae"), out, "--skip"), /needs a list/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("without the hips, turning around does not twist the waist", () => {
+  const text = dae((n, f) => (n === "Hips" ? Q.axisAngle([0, 1, 0], f * 45 * RAD) : Q.IDENTITY), { frames: 5 });
+  const { rotations } = load(text, { skip: ["hips"] }).motion;
+  assert.ok(rotations.mTorso.every((q) => Q.angleBetween(q, Q.IDENTITY) < 0.5));
+});

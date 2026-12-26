@@ -27,6 +27,16 @@ In Mixamo, download as **Collada (.dae)**; "without skin" is fine. In the
 viewer use *Build > Upload > Animation* and pick the file. The upload window
 previews it on your avatar before you pay.
 
+## Only some body parts
+
+Switch parts off on the web page, or use `--upper-body` or
+`--skip head,arm-left,legs`. A part that is left out is not in the file, so in
+world it keeps following your AO or whatever else is playing. Without the hips
+the animation does not move or lower the avatar. Fingers have their own switch
+(`--no-fingers`); a left-out arm takes its fingers with it. Without the hips the
+upper body keeps the source's lean but not its turning. One exception: any
+Second Life animation file also sets the old, non-Bento hand shape to "relaxed".
+
 ## .anim or .bvh?
 
 Prefer `.anim`. The viewer's BVH importer drops keyframes and joints that do

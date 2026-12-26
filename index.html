@@ -11,6 +11,8 @@
   #drop.over { border-color: #3a8fe8; }
   .options { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0; align-items: center; }
   .options input[type=number] { width: 5em; }
+  fieldset { border: 1px solid #8885; border-radius: 8px; margin: 12px 0; }
+  fieldset .options { margin: 4px 0; }
   #status { white-space: pre-line; min-height: 1.4em; }
   #downloads button { margin-right: 8px; font-size: 15px; padding: 6px 12px; }
 </style>
@@ -30,6 +32,20 @@
   <label>end (s) <input type="number" id="end" min="0" step="0.1"></label>
   <label>fps <input type="number" id="fps" min="1" step="1"></label>
 </div>
+<fieldset>
+  <legend>Body parts to import</legend>
+  <div class="options">
+    <label><input type="checkbox" class="part" value="head" checked> head &amp; neck</label>
+    <label><input type="checkbox" class="part" value="spine" checked> torso</label>
+    <label><input type="checkbox" class="part" value="arm-left" checked> left arm</label>
+    <label><input type="checkbox" class="part" value="arm-right" checked> right arm</label>
+    <label><input type="checkbox" class="part" value="hips" checked> hips &amp; travel</label>
+    <label><input type="checkbox" class="part" value="leg-left" checked> left leg</label>
+    <label><input type="checkbox" class="part" value="leg-right" checked> right leg</label>
+    <button type="button" id="upperBody">Upper body only</button>
+    <button type="button" id="allParts">Everything</button>
+  </div>
+</fieldset>
 <p id="status" role="status"></p>
 <p id="downloads" hidden>
   <button type="button" id="getAnim">Download .anim (recommended)</button>
@@ -52,12 +68,15 @@
   const $ = (id) => document.getElementById(id);
   let source = null;
 
+  const parts = () => [...document.querySelectorAll(".part")];
+
   function options() {
     const o = {
       inPlace: $("inPlace").checked,
       loop: $("loop").checked,
       fingers: $("fingers").checked,
       fingerSpread: $("fingerSpread").checked,
+      skip: parts().filter((box) => !box.checked).map((box) => box.value),
       priority: $("priority").value === "" ? 3 : Number($("priority").value),
     };
     for (const k of ["start", "end", "fps"]) if ($(k).value !== "") o[k] = Number($(k).value);
@@ -77,6 +96,7 @@
       const seconds = motion.times[motion.times.length - 1];
       const notes = [`${source.name}: ${motion.info.joints} joints, ${motion.info.frames} frames, ${seconds.toFixed(2)} s`, ...motion.warnings];
       if (seconds > M2S.anim.MAX_DURATION) notes.push(`Longer than Second Life's ${M2S.anim.MAX_DURATION} s: set a start and end`);
+      if (o.skip.length) notes.push("Unchecked parts are not in the file: in world they keep doing whatever else is playing. The preview shows them at rest.");
       $("status").textContent = notes.join("\n");
       const result = M2S.joints.slClip(motion);
       const original = M2S.joints.sourceClip(dae, motion);
@@ -133,6 +153,13 @@
     e.target.value = ""; // so the same file name can be chosen again
   });
   for (const id of ["inPlace", "loop", "fingers", "fingerSpread", "priority", "start", "end", "fps"]) $(id).addEventListener("change", update);
+  for (const box of parts()) box.addEventListener("change", update);
+  const choose = (keep) => {
+    for (const box of parts()) box.checked = keep(box.value);
+    update();
+  };
+  $("upperBody").addEventListener("click", () => choose((part) => !/^(hips|leg)/.test(part)));
+  $("allParts").addEventListener("click", () => choose(() => true));
   $("getAnim").addEventListener("click", () => save("anim"));
   $("getBvh").addEventListener("click", () => save("bvh"));
   const drop = $("drop");

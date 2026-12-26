@@ -15,6 +15,9 @@ Options:
   --out <dir>         write the results into this folder
   --in-place          drop horizontal hip movement
   --no-fingers        leave the hands alone
+  --upper-body        leave out hips and legs (same as --skip hips,legs)
+  --skip <parts>      do not import these: hips, spine, head, arms, arm-left,
+                      arm-right, legs, leg-left, leg-right (comma separated)
   --finger-spread     keep SL's splayed hand shape; fingers only copy curl
   --no-scale          do not scale hip movement to SL leg length
   --start <s> --end <s>   cut the animation (seconds)
@@ -45,7 +48,12 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-h" || a === "--help") return { help: true };
-    else if (FLAGS[a]) options[FLAGS[a][0]] = FLAGS[a][1];
+    else if (a === "--skip" || a === "--upper-body") {
+      const list = a === "--skip" ? argv[++i] : "hips,legs";
+      if (!list || list.startsWith("--")) throw new Error("--skip needs a list of body parts");
+      const both = (p) => (p === "arms" || p === "legs" ? [p.slice(0, -1) + "-left", p.slice(0, -1) + "-right"] : [p]);
+      options.skip = (options.skip || []).concat(list.split(",").flatMap((p) => both(p.trim())));
+    } else if (FLAGS[a]) options[FLAGS[a][0]] = FLAGS[a][1];
     else if (NUMBERS[a]) {
       const v = Number(argv[++i]);
       if (argv[i] === undefined || !Number.isFinite(v)) throw new Error(`${a} needs a number`);
