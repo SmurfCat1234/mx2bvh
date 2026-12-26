@@ -1,0 +1,13 @@
+{
+  "name": "mx2bvh",
+  "version": "0.2.0",
+  "description": "Convert Mixamo animations to Second Life (.anim / .bvh)",
+  "bin": { "mx2bvh": "mix2bvh.js" },
+  "scripts": {
+    "test": "node --test test/convert.test.js",
+    "score": "node tools/score.js",
+    "compare": "node tools/compare.js"
+  },
+  "engines": { "node": ">=18" },
+  "private": true
+}
