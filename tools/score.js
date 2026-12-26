@@ -49,4 +49,4 @@ function main(files) {
 
 const args = process.argv.slice(2);
 const root = path.join(__dirname, "..");
-main(args.length ? args : fs.readdirSync(root).filter((n) => n.endsWith(".dae")).map((n) => path.join(root, n)));
+main(args.length ? args : fs.readdirSync(root).filter((n) => n.endsWith(".dae") && n !== "demo.dae").map((n) => path.join(root, n)));

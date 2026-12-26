@@ -3,7 +3,11 @@
 Convert [Mixamo](https://www.mixamo.com) animations to Second Life, with Bento
 fingers. No Blender, no paid add-on, no dependencies.
 
-Original tool by [p1u3o](https://github.com/p1u3o/mx2bvh).
+**[Try it in your browser](https://smurfcat1234.github.io/mx2bvh/)**
+
+Original tool by Pluto ([p1u3o](https://github.com/p1u3o/mx2bvh)); this fork
+reworks it. The changes are MIT licensed; see [NOTICE.md](NOTICE.md) for what
+the licence does not cover.
 
 ## Use it
 
@@ -40,8 +44,10 @@ Measured on the three sample animations, as the viewer would play them
 | planted foot height in the crouched attack, mean | 14.9 cm | 0.5 cm |
 | palm facing, mean | about 21 deg | about 12.5 deg |
 
-The remaining palm and chest difference is constant: the two rest skeletons are
-not the same shape. These numbers come from an emulation of the viewer's
+Two measures are worse than before: the chest faces about 2 degrees further off
+(constant), and a foot can point up to about 8 degrees off, because feet copy the
+source rotation so that they stay flat on the floor. The remaining palm and chest
+difference is constant: the two rest skeletons are not the same shape. These numbers come from an emulation of the viewer's
 importer (`test/viewer_sim.js`), not from a session in world.
 
 ## How it works
@@ -64,6 +70,9 @@ npm test            # samples, synthetic poses, file formats, command line
 npm run score       # old converter against new
 npm run compare     # writes compare.html: source, old and new side by side
 ```
+
+`sh tools/publish-site.sh` updates the web page (the `gh-pages` branch) from the
+last commit.
 
 `lib/` is the converter (shared by the browser and Node). `test/viewer_sim.js`
 ports the viewer's importer and shares no code with `lib/`.

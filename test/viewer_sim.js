@@ -1,5 +1,9 @@
 /* What the Second Life viewer will actually play.
  *
+ * SPDX-License-Identifier: LGPL-2.1-only (LICENSES/LGPL-2.1.txt)
+ * Derived from secondlife/viewer, Copyright Linden Research, Inc.
+ * Ported to JavaScript, 2026.
+ *
  * A port of the parts of secondlife/viewer that matter: the BVH importer
  * (llbvhloader.cpp: translations, optimize, serialize) and the .anim reader
  * (llkeyframemotion.cpp). It deliberately shares no code with lib/, so that it

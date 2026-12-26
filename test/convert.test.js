@@ -203,3 +203,64 @@ test("a trimmed result remembers which source frames it shows", () => {
   assert.strictEqual(motion.picked.length, motion.times.length);
   assert.strictEqual(motion.picked[0], 30);
 });
+
+test("a scaled wrapper node does not sink the avatar", () => {
+  const plain = dae(still);
+  const wrapped = plain
+    .replace('meter="0.01"', 'meter="1"')
+    .replace("<visual_scene>", '<visual_scene><node id="Armature"><scale>0.01 0.01 0.01</scale>')
+    .replace("</visual_scene>", "</node></visual_scene>");
+  const a = load(plain).motion.pelvis[0];
+  const b = load(wrapped).motion.pelvis[0];
+  assert.ok(Math.abs(a[2] - b[2]) < 0.001, `${a[2]} vs ${b[2]}`);
+});
+
+test("travel is limited after trimming, not before", () => {
+  const walk = dae(still, { frames: 301, hips: (f) => [0, 104.4, f * 4] });
+  const { motion } = load(walk, { start: 8 });
+  assert.ok(motion.pelvis[motion.pelvis.length - 1][0] > 1);
+  assert.ok(!motion.warnings.some((w) => w.includes("5 m")));
+});
+
+test("several channels in one <animation> are all read", () => {
+  const swing = (n, f) => (n === "LeftArm" ? Q.axisAngle([1, 0, 0], f * 10 * RAD) : Q.IDENTITY);
+  const one = dae(swing).replace(/<\/animation><animation id="[^"]*">/g, "");
+  assert.deepStrictEqual(load(one).motion.rotations.mShoulderLeft, load(dae(swing)).motion.rotations.mShoulderLeft);
+});
+
+test("lowering the frame rate keeps the end and even spacing", () => {
+  const { motion } = load(dae(still, { frames: 60 }), { fps: 20 });
+  assert.ok(Math.abs(motion.times[motion.times.length - 1] - 59 / 30) < 1e-6);
+  motion.times.forEach((t, i) => assert.ok(Math.abs(t - i * motion.dt) < 1e-6));
+});
+
+test("a range without frames is a clear error", () => {
+  assert.throws(() => load(dae(still), { start: 0.01, end: 0.02 }), /No frames/);
+});
+
+test("demo: the wave goes up, knees bend forward, feet stay down", () => {
+  const { slClip } = require("../lib/joints.js");
+  const clip = slClip(load(read("demo.dae")).motion).frames;
+  assert.ok(clip[30].mWristLeft[2] > clip[30].mHead[2], "wrist above the head");
+  assert.ok(clip[135].mKneeLeft[0] > clip[135].mHipLeft[0] + 0.1, "knee in front of the hip");
+  assert.ok(clip.every((f) => Math.abs(f.mToeLeft[2] - clip[0].mToeLeft[2]) < 0.04), "toes on the floor");
+});
+
+test("a scaled wrapper survives resampling of thinned keys", () => {
+  const { sourceClip } = require("../lib/joints.js");
+  const wrapped = thin(dae(still, { frames: 11 }), "Hips", [0, 10])
+    .replace('meter="0.01"', 'meter="1"')
+    .replace("<visual_scene>", '<visual_scene><node id="Armature"><scale>0.01 0.01 0.01</scale>')
+    .replace("</visual_scene>", "</node></visual_scene>");
+  const { dae: parsed, motion } = load(wrapped);
+  const height = (f) => f.headTop[2] - f.mPelvis[2];
+  const frames = sourceClip(parsed, motion).frames;
+  assert.ok(Math.abs(height(frames[5]) - height(frames[0])) < 0.01, `${height(frames[5])}`);
+});
+
+test("a late trim keeps the source overlay on the avatar", () => {
+  const { sourceClip } = require("../lib/joints.js");
+  const walk = dae(still, { frames: 101, hips: (f) => [0, 104.4, f * 4] });
+  const { dae: parsed, motion } = load(walk, { start: 2 });
+  assert.ok(Math.abs(sourceClip(parsed, motion).frames[motion.picked[0]].mPelvis[0]) < 0.01);
+});
