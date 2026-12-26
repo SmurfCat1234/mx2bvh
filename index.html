@@ -113,16 +113,21 @@
     update();
   }
 
-  $("demo").addEventListener("click", async () => {
+  /** `auto`: on page load, where a file the visitor already chose wins. */
+  async function loadDemo(auto) {
     try {
       const response = await fetch("demo.dae");
       if (!response.ok) throw new Error(response.status);
-      source = { name: "demo.dae", text: await response.text() };
+      const text = await response.text();
+      if (auto && source) return;
+      source = { name: "demo.dae", text };
       update();
     } catch {
-      $("status").textContent = "The demo only loads from a web server. Drop a .dae file instead.";
+      if (!auto) $("status").textContent = "The demo only loads from a web server. Drop a .dae file instead.";
     }
-  });
+  }
+
+  $("demo").addEventListener("click", () => loadDemo(false));
   $("file").addEventListener("change", async (e) => {
     await open(e.target.files[0]);
     e.target.value = ""; // so the same file name can be chosen again
@@ -134,6 +139,7 @@
   drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("over"));
   drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); open(e.dataTransfer.files[0]); });
+  loadDemo(true);
 </script>
 </body>
 </html>
